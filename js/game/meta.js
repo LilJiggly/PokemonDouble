@@ -13,7 +13,7 @@ export const META_KEY = "pd.meta";
 
 // Version 1 = the skill tree (older saves had seven flat upgrades, refunded). Version 2 = the run rules open by wins, so the
 // Modes nodes left the tree and what was spent on them is refunded.
-export const TREE_VERSION = 2;
+export const TREE_VERSION = 3; // 3: Respec has no fee any more, fees that were paid come back
 const REMOVED_NODE_COST = { "mode-moves": 40, "mode-levels": 40, "mode-mons": 40, "mode-hard": 60, "mode-noitems": 50, "mode-opponents": 80, "mode-mono": 60 };
 // What the old upgrades cost per level, for the refund
 const OLD_UPGRADE_COST = { scout: 1, dice: 5, allowance: 3, bag: 3, gift: 1, hidden: 5, shiny: 5 };
@@ -34,6 +34,8 @@ export function migrateMeta(meta) {
   for (const [id, cost] of Object.entries(REMOVED_NODE_COST)) { // the Modes nodes
     if ((meta.upgrades?.[id] ?? 0) > 0) { refund += cost; delete meta.upgrades[id]; }
   }
+  if ((meta.respecFees ?? 0) > 0) { refund += meta.respecFees; } // the fee of a Respec before it became free
+  delete meta.respecFees;
   meta.tp = (meta.tp ?? 0) + refund;
   meta.treeVersion = TREE_VERSION;
   if (refund > 0) meta.refundNote = (meta.refundNote ?? 0) + refund; // shown once on the skill tree screen
@@ -167,8 +169,8 @@ export function unlockedRules(meta, rules, gen) {
   return set;
 }
 
-// Respec: take back every upgrade for most of the Trainer Points spent on them (a fee of 20%)
-export const RESPEC_FEE = 0.2;
+// Respec: take back every upgrade for all of the Trainer Points spent on them (it had a fee of 20% for a while)
+export const RESPEC_FEE = 0;
 export function spentOnTree(meta, nodes) {
   let spent = 0;
   for (const n of nodes) for (let i = 0; i < upgradeLevel(meta, n.id); i++) spent += n.costs[i] ?? 0;
@@ -179,7 +181,6 @@ export function respecTree(meta, nodes) {
   const refund = Math.floor(spent * (1 - RESPEC_FEE));
   for (const n of nodes) delete meta.upgrades[n.id];
   meta.tp += refund;
-  meta.respecFees = (meta.respecFees ?? 0) + (spent - refund); // (for the Trainer Points check)
   return { spent, refund, fee: spent - refund };
 }
 
@@ -204,7 +205,7 @@ export function fixWins(meta, nodes = null) {
   meta.wins = records;
   meta.runs = Math.max(meta.runs ?? 0, records);
   meta.cleanWins = Math.min(meta.cleanWins ?? 0, records);
-  if (nodes) meta.tp = Math.max(0, (meta.earned ?? 0) - spentOnTree(meta, nodes) - (meta.respecFees ?? 0));
+  if (nodes) meta.tp = Math.max(0, (meta.earned ?? 0) - spentOnTree(meta, nodes));
   return extra;
 }
 
@@ -213,7 +214,9 @@ export function tpCheck(meta, rules) {
   const fullRun = t.gym * 8 + t.elite * 4 + t.champion + t.hallOfFame;
   const earned = meta.earned ?? 0;
   const floor = Math.min(meta.wins ?? 0, recordedWins(meta)) * fullRun; // (not more than the records show: a doubled total must not pay out)
-  return { earned, spent: spentOnTree(meta, rules.upgrades), left: meta.tp ?? 0, fees: meta.respecFees ?? 0, fullRun, floor, missing: Math.max(0, floor - earned) };
+  const spent = spentOnTree(meta, rules.upgrades), left = meta.tp ?? 0;
+  // Earned minus spent minus left: Trainer Points that went missing. The only way to lose some was the fee of an old Respec, before fees were recorded.
+  return { earned, spent, left, fullRun, floor, missing: Math.max(0, floor - earned), unexplained: Math.max(0, earned - spent - left) };
 }
 // If the earned total is below that floor (a save that lost progress), bring earned and the balance up to it. Returns the points added.
 export function restoreTp(meta, rules) {
@@ -248,6 +251,8 @@ export function recordRun(meta, run, ctx = null) {
 
 // TP for a finished run: per opponent beaten, plus the Hall of Fame bonus, plus the skill tree's pay increase
 export const MIXED_WIN_BONUS = 50;
+export const GAUNTLET_WIN_BONUS = 40;
+const GAUNTLET_BATTLES = 30;
 export function trainerPointsFor(run, rules) {
   const beaten = beatenCount(run);
   let tp = 0;
@@ -259,8 +264,16 @@ export function trainerPointsFor(run, rules) {
     else if (order === 13) tp += rules.tp.champion;
     else tp += rules.tp.hallOfFame;
   }
-  if (gauntlet) tp *= 3; // the Gauntlet pays triple
+  if (gauntlet && beaten >= GAUNTLET_BATTLES) tp += GAUNTLET_WIN_BONUS; // the Gauntlet pays like battles 9 to 14 each chapter, and a bonus for finishing it
   if (run.settings?.path === "mixed") tp = tp * 2 + (beaten >= 14 ? MIXED_WIN_BONUS : 0); // the final path pays double, and a lot more for finishing it
   const pct = run.perks?.tpPct ?? 0;
   return pct ? Math.round(tp * (1 + pct / 100)) : tp;
+}
+
+// Give back Trainer Points that went missing (see tpCheck: earned minus spent minus left). Only for a save whose wins add up (no doubled totals).
+export function refundMissingTp(meta, rules) {
+  if (winsCheck(meta).extra > 0) return 0;
+  const { unexplained } = tpCheck(meta, rules);
+  if (unexplained > 0) meta.tp = (meta.tp ?? 0) + unexplained;
+  return unexplained;
 }

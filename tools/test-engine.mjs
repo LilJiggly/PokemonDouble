@@ -953,6 +953,21 @@ test("Defeatist halves attacking stats at half HP; Infiltrator ignores Reflect; 
   const hp = at(t, 1, 0).hp; round(t, p1(0), p2(0));
   assert(at(t, 1, 0).hp < hp, "Levitate ignored");
 });
+test("Infiltrator also gets past Safeguard (but never Protect)", () => {
+  const without = duel("alakazam", ["thunder-wave", "splash"], "snorlax", ["splash", "splash"], { seed: 1 });
+  without.state.sides[1].conditions.safeguard = 5;
+  round(without);
+  assert(!at(without, 1, 0).status, "Safeguard stops the status");
+  const got = withSeed((seed) => duel("alakazam", ["thunder-wave", "splash"], "snorlax", ["splash", "splash"], { seed, userExtra: { ability: "infiltrator" } }), (b) => {
+    b.state.sides[1].conditions.safeguard = 5;
+    round(b);
+    return at(b, 1, 0).status ?? false;
+  });
+  eq(got, "par", "Infiltrator paralyses through Safeguard");
+  const prot = duel("machamp", ["karate-chop", "splash"], "snorlax", ["protect", "splash"], { userExtra: { ability: "infiltrator" } });
+  const hp = at(prot, 1, 0).hp; round(prot, p1(0), p2(0));
+  eq(at(prot, 1, 0).hp, hp, "Protect still stops an Infiltrator Pokémon");
+});
 test("Healer cures the partner's status", () => {
   withSeed((seed) => fight([mon("alakazam", ["splash"], { ability: "healer" }), mon("magikarp", ["splash"])], [mon("snorlax", ["splash"]), mon("magikarp", ["splash"])], { seed }), (b) => {
     at(b, 0, 1).status = "brn";

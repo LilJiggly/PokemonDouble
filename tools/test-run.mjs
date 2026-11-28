@@ -14,7 +14,7 @@ import * as Run from "../js/game/run.js";
 import { Battle } from "../js/engine/battle.js";
 import { ITEMS, pocketOf } from "../js/game/item-catalog.js";
 import { SLOT_UNLOCKS, slotUnlocked, unlockedSlotCount, badgeStatBoost, statOfBadge, unlockBadge, placeBadge, removeBadge, caseOf, caseStrengths, randomZones, validZones, badgeName, setBonus, battleBonus, perkInfo, perkOfBadge, ALL_BADGES } from "../js/game/badges.js";
-import { tpCheck, restoreTp, beatenCount, recordedWins, winsCheck, fixWins } from "../js/game/meta.js";
+import { tpCheck, restoreTp, refundMissingTp, beatenCount, recordedWins, winsCheck, fixWins } from "../js/game/meta.js";
 import { emptyMeta, recordRun, migrateMeta, perksFromMeta, unlockedRules, spentOnTree, respecTree, canBuyUpgrade, buyUpgrade, lockReason, trainerPointsFor } from "../js/game/meta.js";
 import { ruleProgressText } from "../js/game/unlocks.js";
 import { grantUnlocks, isUnlocked, meetsRule, unlockText, nextHint, parseRule, setFriendshipSpecies } from "../js/game/unlocks.js";
@@ -394,7 +394,7 @@ test("Trainer Points check: earned, spent, left, and a restore up to what the wi
   eq(c.spent, rules.upgrades.find((n) => n.id === "hp-flat").costs[0], "spent on the tree");
   eq(restoreTp(meta, rules), 260, "restores the difference"); eq(meta.earned, 360, "earned is raised"); eq(meta.tp, 260, "and so is the balance");
   eq(restoreTp(meta, rules), 0, "nothing more to restore");
-  const sections = buildStats({ ...emptyMeta(), wins: 3, winGens: { 1: 3 }, earned: 80 }, [], ctx, { trainers: 1, trainersTotal: 37 });
+  const sections = buildStats({ ...emptyMeta(), wins: 3, winGens: { 1: 3 }, earned: 80, tp: 80 }, [], ctx, { trainers: 1, trainersTotal: 37 });
   const tp = sections.find((s) => s.title === "Trainer Points");
   assert(tp && !tp.action, "an earned total above the floor shows no restore");
   assert(buildStats({ ...emptyMeta(), wins: 15, winGens: { 1: 15 }, earned: 10 }, [], ctx, {}).find((s) => s.title === "Trainer Points").action, "below the floor: a restore");
@@ -572,14 +572,14 @@ test("Run rules open by winning the generation you play (per generation); the Mo
   eq(open({ winGens: { 1: 3 } }, 2).length, 0, "…but Gen 2 has to be won on its own");
   eq(open({ winGens: { 2: 1 }, evilWins: { 2: 1 } }, 2).length, 4, "an evil path win of that generation counts too");
   assert(unlockedRules({ ...emptyMeta(), upgrades: { "type-magnet": 1 } }, rules, 1).has("type-magnet"), "Skill Tree unlocks still count");
-  // Respec: every upgrade back for 80% of the TP spent
+  // Respec: every upgrade back, for all of the TP spent
   const rm = emptyMeta();
   rm.upgrades = { "hp-flat": 2, "atk-flat": 1, "type-magnet": 1 };
   rm.tp = 3;
   const spent = spentOnTree(rm, rules.upgrades);
   eq(spent, 3 + 5 + 3 + 40, "the TP spent: HP + (3 and 5), Attack + (3) and Type Magnet (40)");
   const r = respecTree(rm, rules.upgrades);
-  eq(r.refund, Math.floor(spent * 0.8), "80% comes back"); eq(r.fee, spent - r.refund, "20% is the fee");
+  eq(r.refund, spent, "all of it comes back"); eq(r.fee, 0, "there is no fee");
   eq(rm.tp, 3 + r.refund, "added to the TP"); eq(Object.keys(rm.upgrades).length, 0, "the tree is empty again");
   eq(spentOnTree(rm, rules.upgrades), 0, "nothing left to take back");
   // A save from version 1 that bought Modes nodes: refunded once
@@ -900,7 +900,7 @@ test("Gauntlet: five chapters of Elite Four, Champion and rival, 30 battles, car
   eq(battles, 30, "30 battles"); eq(r.screen, "won", "won after the last rival");
   eq(regions.join(""), "111111222222333333444444555555", "Kanto to Unova, six battles each");
   eq(levels[0], 56, "chapter 1 starts at battle 9's level"); eq(levels[6], 56 + 6, "chapter 2 is 6 levels more"); eq(levels[29], 70 + 24, "the last rival is level 94");
-  eq(beatenCount(r), 30, "30 beaten"); eq(trainerPointsFor(r, rules), 3 * 5 * (4 * rules.tp.elite + rules.tp.champion + rules.tp.hallOfFame), "triple TP: 240");
+  eq(beatenCount(r), 30, "30 beaten"); eq(trainerPointsFor(r, rules), 5 * (4 * rules.tp.elite + rules.tp.champion + rules.tp.hallOfFame) + 40, "the Gauntlet pays 80 for the battles and 40 for finishing it");
   const rb = play({ rainbow: true }, 3);
   eq(new Set(rb.chapterGens).size, 5, "Rainbow: all five regions, in some order");
   eq(Run.regionOf(r, ctx), "Gauntlet", "region name");
@@ -945,6 +945,45 @@ test("Wins check: a total above the records (a merge counted wins twice) can be 
   eq(fixWins(meta), 0, "nothing more to fix");
   assert(!buildStats({ ...emptyMeta(), wins: 2, winGens: { 1: 2 } }, [], ctx, {}).some((s) => s.title === "Save check"), "an honest save has no check");
   assert(buildStats({ ...emptyMeta(), wins: 9, winGens: { 1: 2 } }, [], ctx, {}).some((s) => s.title === "Save check"), "a doubled one does");
+});
+test("Respec is free, and a fee that was paid comes back", () => {
+  const paid = { treeVersion: 2, tp: 10, earned: 200, wins: 2, winGens: { 1: 2 }, upgrades: {}, respecFees: 12 };
+  assert(migrateMeta(paid), "an older save is migrated");
+  eq(paid.tp, 22, "the recorded fee is added to the Trainer Points"); eq(paid.respecFees, undefined, "and forgotten"); eq(paid.refundNote, 12, "the Skill Tree tells the player");
+  assert(!migrateMeta(paid), "only once");
+  const old = { ...emptyMeta(), wins: 2, winGens: { 1: 2 }, earned: 100, tp: 20, upgrades: { "hp-flat": 1 } }; // 100 earned, 3 spent, 20 left: 77 went missing
+  eq(tpCheck(old, rules).unexplained, 100 - tpCheck(old, rules).spent - 20, "the missing points are worked out");
+  eq(refundMissingTp(old, rules), 100 - 3 - 20, "and given back"); eq(tpCheck(old, rules).unexplained, 0, "nothing missing afterwards");
+  const doubled = { ...emptyMeta(), wins: 9, winGens: { 1: 2 }, earned: 100, tp: 0 };
+  eq(refundMissingTp(doubled, rules), 0, "a doubled save is fixed first, nothing is given back");
+});
+test("Fixed Six: 18 cards, all can evolve, and every Skills pick stacks in the draft", () => {
+  const pools = [1, 2, 3, 4, 5];
+  let cards = 0;
+  for (let seed = 1; seed <= 25; seed++) {
+    const r = Run.newRun(ctx, { gen: 1, pools, seed, fixedSix: true, modes: { noitems: true } });
+    eq(r.offer.options.length, Run.FIXED_SIX_CARDS, "18 cards"); eq(r.offer.picks, 6, "pick 6");
+    for (const o of r.offer.options) {
+      cards++;
+      assert(ctx.dex.evolvesTo[o.spec.species]?.length, `${o.spec.species} evolves`);
+      assert(ctx.dex.evolvesTo[o.spec.species].some((e) => !["stone", "trade", "held"].includes(e.method.kind)), `${o.spec.species} has a first step without an item`);
+    }
+  }
+  assert(cards === 25 * 18, "all cards checked");
+  const picks = { starter: "charmander", encounter: "eevee", legend: "mewtwo", mythic: "mew" };
+  const r = Run.newRun(ctx, { gen: 1, pools, seed: 5, fixedSix: true, picks });
+  const have = new Set(r.offer.options.map((o) => o.spec.species));
+  for (const k of Object.values(picks)) assert(have.has(k), `${k} is in the draft`);
+});
+
+test("One trainer a battle, except the twins Tate & Liza (and the 12 against 12 battles to come)", () => {
+  const r = Run.newRun(ctx, { gen: 3, pools: [1, 2, 3, 4, 5], seed: 4 });
+  const l = Run.leaderFor(r, ctx, 7);
+  eq(l.name, "Tate & Liza", "the twins stay a double act"); assert(!l.sprites || l.sprites.length !== 1, "…with both on the portrait");
+  for (const g of [1, 2, 3, 4, 5]) for (const o of ctx.evil[g].opponents) assert((o.sprites ?? [o.id]).length === 1 && !/ and | & /.test(o.name), `evil ${g} battle ${o.order}: one trainer (${o.name})`);
+  for (const g of [1, 2, 4, 5]) for (const o of ctx.leaders[g].opponents) assert(!/ and | & /.test(o.name), `gen ${g} battle ${o.order}: one trainer`);
+  const hoenn = ctx.evil[3].opponents;
+  assert(hoenn[11].name === "Maxie" && hoenn[11].anchor.join() === "groudon" && hoenn[12].name === "Archie" && hoenn[12].anchor.join() === "kyogre", "Maxie (Groudon) and Archie (Kyogre) are fought one after the other");
 });
 test("Mono type ignores a pick of another type", () => {
   const r = Run.newRun(ctx, { gen: 1, pools: [1, 2, 3, 4, 5], seed: 4, modes: { mono: true }, monoType: "water", picks: { starter: "charmander" } });

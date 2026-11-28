@@ -441,10 +441,9 @@
       "order": 14,
       "id": "giovanni",
       "sprites": [
-        "giovanni",
-        "archer"
+        "giovanni"
       ],
-      "name": "Giovanni and Archer",
+      "name": "Giovanni",
       "title": "Final Boss",
       "theme": null,
       "anchor": [
@@ -473,7 +472,7 @@
       "options": [
         {
           "id": "giovanni",
-          "name": "Giovanni and Archer"
+          "name": "Giovanni"
         }
       ]
     }

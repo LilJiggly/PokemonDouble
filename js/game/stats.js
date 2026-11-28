@@ -105,11 +105,12 @@ function tpSection(meta, ctx) {
   const rows = [
     { label: "Earned in total", value: c.earned },
     { label: "Spent in the Skill Tree", value: c.spent, hint: "Upgrades you own, at what they cost" },
-    ...(c.fees ? [{ label: "Respec fees paid", value: c.fees }] : []),
     { label: "Left to spend", value: c.left },
     { label: "At least earned from wins", value: c.floor, hint: `${meta.wins ?? 0} wins × ${c.fullRun} TP for a full run` },
   ];
-  return { rows, action: c.missing > 0 ? { act: "restore-tp", missing: c.missing, text: `Your earned total is ${c.missing} TP below what your ${meta.wins} wins pay. That can happen when a save lost progress.`, label: `Restore ${c.missing} TP` } : null };
+  const clean = winsCheck(meta).extra === 0;
+  const refund = clean && c.unexplained > 0 ? { act: "refund-tp", text: `Earned (${c.earned}) minus spent (${c.spent}) minus left (${c.left}) leaves ${c.unexplained} Trainer Points that went missing. That is the fee of a Respec from before Respec became free.`, label: `Get ${c.unexplained} TP back` } : null;
+  return { rows, action: refund ?? (c.missing > 0 ? { act: "restore-tp", missing: c.missing, text: `Your earned total is ${c.missing} TP below what your ${meta.wins} wins pay. That can happen when a save lost progress.`, label: `Restore ${c.missing} TP` } : null) };
 }
 
 // The wins check: the total is above what the per-generation records add up to (two saves that were combined counted some wins twice)

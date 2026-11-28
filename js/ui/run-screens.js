@@ -22,7 +22,7 @@ import { play as playMusic } from "../game/music.js";
 import { CHALLENGES, MONO_TYPES, PLANNED, secretAt, secretRevealed } from "../game/challenges.js";
 import { VERSION } from "../version.js";
 import * as Run from "../game/run.js";
-import { loadMeta, saveMeta, buyUpgrade, canBuyUpgrade, upgradeLevel, lockReason, nextCost, perksFromMeta, unlockedRules, winsInGen, tpCheck, restoreTp, winsCheck, fixWins, MONO_TRIALS_NEEDED, monoTrials, monoTrialsDone, spentOnTree, respecTree, RESPEC_FEE, trainerPointsFor, recordRun, noteSave } from "../game/meta.js";
+import { loadMeta, saveMeta, buyUpgrade, canBuyUpgrade, upgradeLevel, lockReason, nextCost, perksFromMeta, unlockedRules, winsInGen, tpCheck, restoreTp, refundMissingTp, winsCheck, fixWins, MONO_TRIALS_NEEDED, monoTrials, monoTrialsDone, spentOnTree, respecTree, RESPEC_FEE, trainerPointsFor, recordRun, noteSave } from "../game/meta.js";
 import { cloudAvailable, state as cloudState, onCloudChange, signIn, signOutUser, allPlayers, publicName, cleanUsername, cleanTagline, setSyncChooser, setPublicStats } from "../game/cloud.js";
 import { buildStats, ownedSpecies } from "../game/stats.js";
 import { ITEMS, POCKETS, pocketOf, itemInfo, itemSprite } from "../game/item-catalog.js";
@@ -489,6 +489,17 @@ export class RunUI {
         if (ok) { const fresh = loadMeta(); fixWins(fresh, this.ctx.rules.upgrades); saveMeta(fresh); this.renderProfile("stats"); }
         return;
       }
+      if (act === "refund-tp") {
+        const c = tpCheck(m, this.ctx.rules);
+        const ok = await this.modal({
+          title: "Get your Trainer Points back?",
+          body: `<p>Earned ${c.earned}, spent ${c.spent}, left ${c.left}: ${c.unexplained} Trainer Points went missing, from the fee of an old Respec. Respec is free now. This gives them back.</p>`,
+          options: [{ value: true, label: `Get ${c.unexplained} TP back` }],
+          cancel: "Not now",
+        });
+        if (ok) { const fresh = loadMeta(); refundMissingTp(fresh, this.ctx.rules); saveMeta(fresh); this.renderProfile("stats"); }
+        return;
+      }
       if (act === "restore-tp") {
         const c = tpCheck(m, this.ctx.rules);
         const ok = await this.modal({
@@ -624,9 +635,9 @@ export class RunUI {
       <div class="offer-head">
         <div><h1>Skill Tree</h1>
           <p>Spend Trainer Points on permanent upgrades. Every panel builds upwards: finish a node to open the one above it.</p></div>
-        <div class="row-buttons"><span class="tp-pill big">${meta.tp} TP</span><button class="btn" data-act="respec" ${spentTotal ? "" : "disabled"} title="Take back every upgrade for most of the Trainer Points you spent">Respec</button><button class="btn" data-act="title">◀ Title</button></div>
+        <div class="row-buttons"><span class="tp-pill big">${meta.tp} TP</span><button class="btn" data-act="respec" ${spentTotal ? "" : "disabled"} title="Take back every upgrade and get all the Trainer Points back">Respec</button><button class="btn" data-act="title">◀ Title</button></div>
       </div>
-      ${refund ? `<p class="refund-note">The upgrades you had were refunded: <b>+${refund} TP</b>. Spend them in the new skill tree.</p>` : ""}
+      ${refund ? `<p class="refund-note">Trainer Points were given back: <b>+${refund} TP</b> (refunded upgrades or respec fees). Spend them in the skill tree.</p>` : ""}
       <div class="tabs tree-tabs">${arms.map((a) => `<button class="tab ${a === active ? "active" : ""}" data-tab="${a}" data-arm="${a}">${a}<small>${armProgress(a)}</small></button>`).join("")}</div>
       <div class="tree-panels">${panel(active)}</div>
       <p class="empty-note">Runs so far: ${meta.runs} · TP earned in total: ${meta.earned}</p>`;
@@ -652,11 +663,11 @@ export class RunUI {
       if (e.target.closest("[data-act]")?.dataset.act === "respec") {
         const m0 = loadMeta();
         const spent = spentOnTree(m0, nodes);
-        const refund = Math.floor(spent * (1 - RESPEC_FEE));
+        const refund = spent;
         const ok = await this.modal({
           title: "Respec the Skill Tree?",
-          body: `<p>Every upgrade is taken back and you start the tree again.</p>
-            <div class="nd"><div class="nd-row"><span>You spent</span><b>${spent} TP</b></div><div class="nd-row"><span>Fee (${Math.round(RESPEC_FEE * 100)}%)</span><b>−${spent - refund} TP</b></div><div class="nd-row"><span>You get back</span><b>${refund} TP</b></div></div>`,
+          body: `<p>Every upgrade is taken back and you start the tree again. It is free: you get every Trainer Point back.</p>
+            <div class="nd"><div class="nd-row"><span>You spent</span><b>${spent} TP</b></div><div class="nd-row"><span>You get back</span><b>${refund} TP</b></div></div>`,
           options: [{ value: true, label: `Respec, get ${refund} TP back` }],
           cancel: "Keep my upgrades",
         });
@@ -1154,7 +1165,7 @@ export class RunUI {
         extra: () => sel('data-opp="1"', st().opponents || "mixed", [["mixed", "One of each type"], ["wild", "Any leaders (types can repeat)"]]) },
       { id: "mono", unlock: "mode-mono", name: "Mono type", text: "Every card you are offered is this type, so the whole team ends up one type. A Pokémon that will evolve into the type can join too, but waits on the bench until it does.", on: () => !!st().monoType,
         extra: () => sel('data-mono="1"', st().monoType || "normal", TYPES) },
-      { id: "fixedSix", unlock: "mode-fixed", name: "Fixed Six", text: "Pick six Pokémon at the start and never recruit another.", on: () => st().fixedSix === true },
+      { id: "fixedSix", unlock: "mode-fixed", name: "Fixed Six", text: "Pick six of 18 Pokémon at the start and never recruit another. Every card can evolve, and your Skill Tree picks (starter, encounter, legendary, mythical) come with the draft.", on: () => st().fixedSix === true },
       { id: "twelve", name: "12 mon run", text: "Battles 13 and 14 become 12 against 12, two trainers at once.", soon: true, on: () => false },
     ];
     const tile = (d) => {
@@ -1227,9 +1238,9 @@ export class RunUI {
       card({ title: "Type Magnet", text: `${magnetN ? `At least ${magnetN} of the cards on every recruit screen are this type` : "Some of the cards on every recruit screen are this type"}, when one can be offered. The other cards stay random.`, unlock: "type-magnet",
         control: select("data-fav", "favType", meta.setup.favType ?? "", [["", "Off"], ...TYPE_CHOICES.map((t) => [t, cap(t)])]) }),
       pick("starter", "starter-pick", "Starter pick", "This starter line is always in your draft. Only Pokémon you have recruited before."),
-      pick("encounter", "encounter-pick", "Encounter pick", "Always on your first recruit screen. Only Pokémon you have recruited before."),
-      pick("legend", "legend-pick", "Legendary pick", "On the recruit screen after battle 7. Only Pokémon you have recruited before."),
-      pick("mythic", "mythic-pick", "Mythical pick", "On the recruit screen after battle 11. Only Pokémon you have recruited before."),
+      pick("encounter", "encounter-pick", "Encounter pick", "Always on your first recruit screen (in the Fixed Six draft from the start). Only Pokémon you have recruited before."),
+      pick("legend", "legend-pick", "Legendary pick", "On the recruit screen after battle 7 (in the Fixed Six draft from the start). Only Pokémon you have recruited before."),
+      pick("mythic", "mythic-pick", "Mythical pick", "On the recruit screen after battle 11 (in the Fixed Six draft from the start). Only Pokémon you have recruited before."),
       card({ title: "Starting item", text: "A held item you begin every run with.", unlock: "pick-item", control: select("data-pick", "item", picks.item ?? "", [["", "None"], ...heldItems]) }),
     ].join("");
     await this.modal({

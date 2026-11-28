@@ -38,7 +38,7 @@ const ROSTERS = {
     G("matt", "water", "Team Aqua Admin", "Matt"), G("tabitha", "fire", "Team Magma Admin", "Tabitha"),
     G("shelly", "water", "Team Aqua Admin", "Shelly"), G("courtney", "fire", "Team Magma Admin", "Courtney"),
     G("aquagrunt", "dark", "Team Aqua", "Elite Grunt"), G("magmagrunt", "rock", "Team Magma", "Elite Grunt"),
-    G("maxie", "fire", "Team Magma Leader", "Maxie"), G("archie", "water", "Team Aqua Leader", "Archie"),
+    G("aquagruntf", "poison", "Team Aqua", "Elite Grunt"), G("maxie", "fire", "Team Magma Leader", "Maxie"),
   ] },
   4: { region: "Sinnoh · Team Galactic", rows: [
     G("galacticgrunt", "poison", "Team Galactic"), G("galacticgruntf", "dark", "Team Galactic"), G("galacticgrunt", "steel", "Team Galactic"), G("galacticgruntf", "normal", "Team Galactic"),
@@ -67,6 +67,8 @@ const TEAM_POOLS = {
   4: ["zubat", "stunky", "glameow", "bronzor", "croagunk", "shellos", "kricketot", "murkrow", "magnemite", "carnivine", "buizel", "machop", "gastly", "skorupi", "sneasel", "houndour", "gligar", "luxio", "onix", "bidoof", "chingling", "riolu"],
   5: ["patrat", "lillipup", "purrloin", "sandile", "scraggy", "trubbish", "throh", "sawk", "venipede", "yamask", "zorua", "timburr", "vanillite", "pawniard", "klink", "minccino", "litwick", "frillish", "munna", "tynamo", "joltik"],
 };
+// A named leader's legendary (always on the team, like a boss's anchors)
+const ANCHOR = { maxie: ["groudon"] };
 const SIGNATURE = {
   petrel: ["koffing", "houndour", "murkrow"], proton: ["koffing", "zubat", "houndour"], ariana: ["arbok", "gloom", "murkrow"], archer: ["houndoom", "arbok", "murkrow"],
   scientist: ["magnemite", "voltorb", "porygon"],
@@ -90,14 +92,14 @@ const BOSSES = {
     { sprites: ["archer"], id: "archer", title: "Team Rocket Boss", name: "Archer", theme: "dark", anchor: [],
       signature: ["houndoom", "crobat", "arbok", "weezing", "honchkrow", "muk"],
       pool: ["weavile", "tyranitar", "gengar", "drapion", "skuntank", "umbreon", "sableye", "bisharp"] },
-    { sprites: ["giovanni", "archer"], id: "giovanni", title: "Final Boss", name: "Giovanni and Archer", theme: null, anchor: ["gyarados"],
+    { sprites: ["giovanni"], id: "giovanni", title: "Final Boss", name: "Giovanni", theme: null, anchor: ["gyarados"],
       signature: ["houndoom", "crobat", "persian", "nidoking", "rhydon", "dugtrio", "weezing"],
       pool: ["nidoqueen", "arbok", "honchkrow", "muk", "tyranitar", "steelix", "kangaskhan", "weavile"] },
   ],
   3: [
-    { sprites: ["archie", "maxie"], id: "archie", title: "Team Aqua and Magma", name: "Archie and Maxie", theme: null, anchor: ["kyogre", "groudon"],
-      signature: ["sharpedo", "camerupt", "crobat", "mightyena", "tentacruel", "torkoal"],
-      pool: ["golbat", "whiscash", "crawdaunt", "magcargo", "wailord", "milotic", "houndoom", "weezing", "claydol"] },
+    { sprites: ["archie"], id: "archie", title: "Team Aqua Leader", name: "Archie", theme: "water", anchor: ["kyogre"],
+      signature: ["sharpedo", "crobat", "mightyena", "tentacruel", "whiscash", "crawdaunt"],
+      pool: ["golbat", "wailord", "milotic", "walrein", "gyarados", "huntail", "ludicolo", "weezing"] },
     { sprites: ["zinnia"], id: "zinnia", title: "Final Boss", name: "Zinnia", theme: "dragon", anchor: ["rayquaza"],
       signature: ["salamence", "altaria", "lunatone", "garchomp", "tyranitar", "flygon"],
       pool: ["dragonite", "kingdra", "haxorus", "hydreigon", "aggron", "metagross", "gyarados", "druddigon"] },
@@ -143,7 +145,7 @@ function fitThemes(opponents, gen) {
 for (const [gen, roster] of Object.entries(ROSTERS)) {
   const teamPool = (title) => { const t = TEAM_POOLS[gen]; return Array.isArray(t) ? t : t[Object.keys(t).find((k) => title.startsWith(k))]; };
   for (const k of [...(Array.isArray(TEAM_POOLS[gen]) ? TEAM_POOLS[gen] : Object.values(TEAM_POOLS[gen]).flat()), ...Object.values(SIGNATURE).flat()]) if (!data.pokemonByKey[k]) throw new Error(`Unknown species ${k}`);
-  const opponents = roster.rows.map(([id, title, name, theme], i) => ({ order: i + 1, id, name, title, theme, ...(SIGNATURE[id] ? { signature: SIGNATURE[id] } : {}), pool: teamPool(title), sets: [] }));
+  const opponents = roster.rows.map(([id, title, name, theme], i) => ({ order: i + 1, id, name, title, theme, ...(SIGNATURE[id] ? { signature: SIGNATURE[id] } : {}), ...(ANCHOR[id] ? { anchor: ANCHOR[id] } : {}), pool: teamPool(title), sets: [] }));
   fitThemes(opponents, gen);
   const [boss, final] = BOSSES[gen];
   const bossEntry = (b, order) => {

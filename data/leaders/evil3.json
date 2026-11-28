@@ -275,6 +275,31 @@
     },
     {
       "order": 11,
+      "id": "aquagruntf",
+      "name": "Elite Grunt",
+      "title": "Team Aqua",
+      "theme": "poison",
+      "pool": [
+        "poochyena",
+        "carvanha",
+        "zubat",
+        "wailmer",
+        "tentacool",
+        "wingull",
+        "corphish",
+        "barboach",
+        "spheal",
+        "clamperl",
+        "luvdisc",
+        "feebas",
+        "lotad",
+        "mudkip",
+        "seviper"
+      ],
+      "sets": []
+    },
+    {
+      "order": 12,
       "id": "maxie",
       "name": "Maxie",
       "title": "Team Magma Leader",
@@ -283,6 +308,9 @@
         "camerupt",
         "mightyena",
         "crobat"
+      ],
+      "anchor": [
+        "groudon"
       ],
       "pool": [
         "poochyena",
@@ -304,67 +332,34 @@
       "sets": []
     },
     {
-      "order": 12,
-      "id": "archie",
-      "name": "Archie",
-      "title": "Team Aqua Leader",
-      "theme": "water",
-      "signature": [
-        "sharpedo",
-        "crobat",
-        "mightyena"
-      ],
-      "pool": [
-        "poochyena",
-        "carvanha",
-        "zubat",
-        "wailmer",
-        "tentacool",
-        "wingull",
-        "corphish",
-        "barboach",
-        "spheal",
-        "clamperl",
-        "luvdisc",
-        "feebas",
-        "lotad",
-        "mudkip",
-        "seviper"
-      ],
-      "sets": []
-    },
-    {
       "order": 13,
       "id": "archie",
       "sprites": [
-        "archie",
-        "maxie"
+        "archie"
       ],
-      "name": "Archie and Maxie",
-      "title": "Team Aqua and Magma",
-      "theme": null,
+      "name": "Archie",
+      "title": "Team Aqua Leader",
+      "theme": "water",
       "anchor": [
-        "kyogre",
-        "groudon"
+        "kyogre"
       ],
       "signature": [
         "sharpedo",
-        "camerupt",
         "crobat",
         "mightyena",
         "tentacruel",
-        "torkoal"
+        "whiscash",
+        "crawdaunt"
       ],
       "pool": [
         "golbat",
-        "whiscash",
-        "crawdaunt",
-        "magcargo",
         "wailord",
         "milotic",
-        "houndoom",
-        "weezing",
-        "claydol"
+        "walrein",
+        "gyarados",
+        "huntail",
+        "ludicolo",
+        "weezing"
       ],
       "sets": []
     },

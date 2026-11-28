@@ -23,6 +23,7 @@ import { hasPerk as badgeHasPerk, perkParam, battleBonus, EFFECTS } from "./badg
 // Held items that trigger once per battle and are back afterwards
 const RESTORED_AFTER_BATTLE = new Set(["focus-sash"]);
 export const FINAL_ORDER = 14;
+export const FIXED_SIX_CARDS = 18; // the draft of Fixed Six: 18 cards, you pick 6
 
 // The Gauntlet (a final path): the five generations back to back, a chapter each. A chapter is the Elite Four, the Champion and the rival
 // (battles 9 to 14 of that generation), so run.order cycles 9 to 14 and run.chapter counts 0 to 4. Everything is carried over, the team
@@ -150,10 +151,11 @@ export function newRun(ctx, { gen, pools, seed = Math.floor(Math.random() * 2 **
   const gauntlet = path === "gauntlet"; // the Gauntlet starts with a draft of six at the level of the Elite Four
   const row = ctx.rules.progression.find((r) => r.order === (gauntlet ? GAUNTLET_FIRST : 0));
   const level = playerLevelFor(ctx, gauntlet ? GAUNTLET_FIRST : 1);
-  run.offer = makeRecruitOffer(run, ctx, { count: (fixedSix || gauntlet ? 12 : row.recruitOptions) + run.perks.scout + (run.charFx["starter-card"] ?? 0), picks: fixedSix || gauntlet ? 6 : row.recruitPicks, odds: row.odds, level, starter: !gauntlet });
+  run.offer = makeRecruitOffer(run, ctx, { count: (gauntlet ? 12 : fixedSix ? FIXED_SIX_CARDS : row.recruitOptions) + run.perks.scout + (run.charFx["starter-card"] ?? 0), picks: fixedSix || gauntlet ? 6 : row.recruitPicks, odds: row.odds, level, starter: !gauntlet });
   if (gauntlet) run.offer.starter = true; // (it is the starting draft, even though the cards are fully evolved)
   applyCharacterPerk(run, ctx);
   if (picks.starter) guaranteeOption(run, ctx, picks.starter); // Skills: Starter pick
+  if (fixedSix) for (const slot of ["encounter", "legend", "mythic"]) if (picks[slot]) guaranteeOption(run, ctx, picks[slot]); // Fixed Six has no later recruit screens: the other picks stack in the draft
   run.offer.rerollsLeft += run.perks.starterReroll ?? 0; // Skills: Starter reroll
   if (picks.item && ITEMS[picks.item]?.kind === "held" && !modes.noitems) addToBag(run, picks.item); // Skills: Starting item
   return run;
@@ -229,10 +231,10 @@ function guaranteeOption(run, ctx, speciesKey) {
   const root = ctx.dex.lineOf[speciesKey];
   if (offer.options.some((o) => ctx.dex.lineOf[o.spec.species] === root)) return;
   const spec = newSpec(run, ctx, speciesKey, offer.level);
-  const card = { spec, tier: ctx.dex.tier(root), taken: false };
-  // It replaces the last card, but never one the Type Magnet put there
+  const card = { spec, tier: ctx.dex.tier(root), taken: false, guaranteed: true };
+  // It replaces the last card, but never one the Type Magnet put there, or another pick (the Fixed Six draft holds all four)
   let at = offer.options.length - 1;
-  while (at > 0 && offer.options[at].typed) at--;
+  while (at > 0 && (offer.options[at].typed || offer.options[at].guaranteed)) at--;
   if (offer.options.length) offer.options[at] = card;
   else offer.options.push(card);
 }
@@ -344,6 +346,11 @@ function candidateLines(run, ctx, { level, starter, strict = false }) {
       if (!inPool(first) || !dex.isLegalAt(first, level)) continue;
       const p = data.pokemonByKey[first];
       if (p.isLegendary || p.isMythical) continue;
+      // Fixed Six: you keep these six for the whole run, so every card can evolve (and in No items, without needing an item or a trade for the first step)
+      if (run.settings?.fixedSix) {
+        if (dex.isSingleStage(first)) continue;
+        if (run.settings.modes?.noitems && !(dex.evolvesTo[first] ?? []).some((e) => !["stone", "trade", "held"].includes(e.method.kind))) continue;
+      }
       // Pokémon that don't evolve only if they're Common or Uncommon (§3a starter rule)
       if (dex.isSingleStage(first) && dex.tierRank(dex.tier(first)) > dex.tierRank("uncommon")) continue;
       species = [first];

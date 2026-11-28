@@ -959,7 +959,7 @@ export class Battle {
     if (status === "brn" && t.includes("fire")) return fail(`It doesn't affect ${this.name(target)}...`);
     if ((status === "psn" || status === "tox") && (t.includes("poison") || t.includes("steel"))) return fail(`It doesn't affect ${this.name(target)}...`);
     if (status === "frz" && (t.includes("ice") || this.weather() === "sun")) return fail();
-    if (source && source !== target && this.state.sides[target.side].conditions.safeguard) {
+    if (source && source !== target && this.state.sides[target.side].conditions.safeguard && this.ability(source) !== "infiltrator") {
       return fail(`${this.name(target, true)} is protected by Safeguard!`);
     }
     if (target.volatile.substitute && source && source !== target && fromMove) return fail();
@@ -1007,7 +1007,7 @@ export class Battle {
       if (statusMove) this.msg(`${this.name(target, true)} is already confused!`);
       return false;
     }
-    if (this.ability(target) === "own-tempo" || (source !== target && this.state.sides[target.side].conditions.safeguard)) {
+    if (this.ability(target) === "own-tempo" || (source !== target && this.state.sides[target.side].conditions.safeguard && !(source && this.ability(source) === "infiltrator"))) {
       if (statusMove) this.msg("But it failed!");
       return false;
     }
