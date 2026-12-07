@@ -2829,22 +2829,29 @@ export class RunUI {
     const ivs = { ...DEFAULT_IVS, ...m.ivs };
     const stats = calcStats(p.baseStats, m.level, m.nature, ivs, { ...DEFAULT_EVS, ...m.evs }, m.species);
     const [up, down] = NATURES[m.nature] ?? [];
+    // What the battle will make of them (badges, Skill Tree, trainer perks): a third part of the bar and a column of its own, once there is any bonus
+    let eff = null;
+    try { eff = this.run ? Run.battleStats(this.run, this.ctx, m) : null; } catch { /* no battle numbers */ }
+    const extra = (s) => (eff ? Math.max(0, eff[s] - stats[s]) : 0);
+    const boosted = ["hp", "atk", "def", "spa", "spd", "spe"].some((s) => extra(s) > 0);
     const rows = ["hp", "atk", "def", "spa", "spd", "spe"].map((s) => {
       const mark = s === up ? `<span class="nat up" title="Raised by ${m.nature}">▲</span>` : s === down ? `<span class="nat down" title="Lowered by ${m.nature}">▼</span>` : "";
       const pct = Math.min(100, (p.baseStats[s] / 180) * 100);
       const ivPct = Math.min(100 - pct, (ivs[s] / 2 / 180) * 100); // an IV point is worth half a base point in the stat formula
+      const bonusPct = Math.min(100 - pct - ivPct, (extra(s) / Math.max(1, stats[s]) * (p.baseStats[s] + ivs[s] / 2) / 180) * 100); // the bonus in base-point terms
       return `<tr class="${s === up ? "up" : s === down ? "down" : ""}">
         <th>${STAT_NAMES[s]} ${mark}</th>
         <td>${p.baseStats[s]}</td>
-        <td class="bar-cell"><span class="stat-track"><span class="stat-bar" style="width:${pct}%" title="Base ${p.baseStats[s]}"></span><span class="stat-iv" style="width:${ivPct}%" title="IV ${ivs[s]}"></span></span></td>
+        <td class="bar-cell"><span class="stat-track"><span class="stat-bar" style="width:${pct}%" title="Base ${p.baseStats[s]}"></span><span class="stat-iv" style="width:${ivPct}%" title="IV ${ivs[s]}"></span>${extra(s) > 0 ? `<span class="stat-bonus" style="width:${bonusPct}%" title="+${extra(s)} in battle"></span>` : ""}</span></td>
         <td>${ivs[s]}</td>
         <td class="total">${stats[s]}</td>
+        ${boosted ? `<td class="total battle ${extra(s) > 0 ? "up" : ""}">${eff[s]}</td>` : ""}
       </tr>`;
     }).join("");
-    return `<table class="stats-table">
-      <thead><tr><th>Stat</th><th>Base</th><th class="bar-legend"><i class="base"></i>Base <i class="iv"></i>IV</th><th>IV</th><th>Lv ${m.level}</th></tr></thead>
+    return `<table class="stats-table ${boosted ? "has-boost" : ""}">
+      <thead><tr><th>Stat</th><th>Base</th><th class="bar-legend"><i class="base"></i>Base <i class="iv"></i>IV${boosted ? ` <i class="bonus"></i>Bonus` : ""}</th><th>IV</th><th>Lv ${m.level}</th>${boosted ? `<th title="With your badges, Skill Tree and trainer bonuses">Battle</th>` : ""}</tr></thead>
       <tbody>${rows}</tbody>
-      <tfoot><tr><th>Total</th><td>${p.bst}</td><td></td><td></td><td></td></tr></tfoot>
+      <tfoot><tr><th>Total</th><td>${p.bst}</td><td></td><td></td><td></td>${boosted ? "<td></td>" : ""}</tr></tfoot>
     </table>`;
   }
 

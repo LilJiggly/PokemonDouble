@@ -985,6 +985,19 @@ test("One trainer a battle, except the twins Tate & Liza (and the 12 against 12 
   const hoenn = ctx.evil[3].opponents;
   assert(hoenn[11].name === "Maxie" && hoenn[11].anchor.join() === "groudon" && hoenn[12].name === "Archie" && hoenn[12].anchor.join() === "kyogre", "Maxie (Groudon) and Archie (Kyogre) are fought one after the other");
 });
+test("Hard mode pays a quarter more Trainer Points, and the details can show the battle stats", () => {
+  const win = { screen: "won", order: 14, team: [], fallen: [], settings: { path: "normal", modes: {} } };
+  const plain = trainerPointsFor(win, rules);
+  eq(trainerPointsFor({ ...win, settings: { path: "normal", modes: { hard: true } } }, rules), Math.round(plain * 1.25), "Hard mode: +25%");
+  eq(trainerPointsFor({ ...win, settings: { path: "normal", modes: { rainbow: true, noitems: true } } }, rules), plain, "other modes pay no extra");
+  const r = Run.newRun(ctx, { gen: 1, pools: [1, 2, 3, 4, 5], seed: 5 });
+  const mon = { ...r.offer.options[0].spec, uid: 7 };
+  const base = Run.battleStats(r, ctx, mon);
+  r.perks = { ...r.perks, tree: { flat: { atk: 10 }, pct: { hp: 0.5 } } };
+  const up = Run.battleStats(r, ctx, mon);
+  eq(up.atk, base.atk + 10, "the Skill Tree's flat Attack"); assert(up.hp > base.hp * 1.4, "and +50% HP");
+});
+
 test("Mono type ignores a pick of another type", () => {
   const r = Run.newRun(ctx, { gen: 1, pools: [1, 2, 3, 4, 5], seed: 4, modes: { mono: true }, monoType: "water", picks: { starter: "charmander" } });
   assert(r.offer.options.every((o) => ctx.data.pokemonByKey[o.spec.species].types.includes("water")), "every card is water, the Charmander pick is skipped");

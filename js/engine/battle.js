@@ -265,14 +265,16 @@ export class Battle {
   }
 
   // Castform's Forecast: its form (and type) follows the weather. Normal when there is none (or it is blocked).
+  // (Cherrim's Flower Gift does the same: its Sunshine Form in sun, with no change of type)
   updateForecast(mon) {
-    if (mon.species !== "castform" || mon.fainted) return;
-    const on = mon.ability === "forecast" && !mon.volatile.abilitySuppressed && !mon.volatile.transformed;
-    const form = on ? { sun: "sunny", rain: "rainy", hail: "snowy" }[this.weather()] ?? null : null;
+    const isCastform = mon.species === "castform", isCherrim = mon.species === "cherrim";
+    if ((!isCastform && !isCherrim) || mon.fainted) return;
+    const on = mon.ability === (isCastform ? "forecast" : "flower-gift") && !mon.volatile.abilitySuppressed && !mon.volatile.transformed;
+    const form = on ? (isCastform ? { sun: "sunny", rain: "rainy", hail: "snowy" } : { sun: "sunshine" })[this.weather()] ?? null : null;
     if ((mon.volatile.form ?? null) === form) return;
     mon.volatile.form = form;
     mon.volatile.originalTypes ??= [...mon.types];
-    mon.types = form ? [{ sunny: "fire", rainy: "water", snowy: "ice" }[form]] : [...mon.volatile.originalTypes];
+    if (isCastform) mon.types = form ? [{ sunny: "fire", rainy: "water", snowy: "ice" }[form]] : [...mon.volatile.originalTypes];
     this.log({ t: "form", ...this.ref(mon), species: mon.species, form, shiny: mon.shiny,
       text: form ? `${this.name(mon, true)} transformed!` : `${this.name(mon, true)} returned to its normal form!` });
   }
@@ -706,7 +708,8 @@ export class Battle {
   // ===============================
 
   onEnterField(mon) {
-    mon.volatile = { activeTurns: 0 };
+    // firstTurn: Fake Out and the like work on the first turn the Pokémon can act (the turn after it came in, if it came in during a turn)
+    mon.volatile = { activeTurns: 0, firstTurn: true, enteredTurn: this.state.turn };
     mon.boosts = emptyBoosts();
     if (mon.ability === "slow-start") mon.volatile.slowStart = 5;
   }
@@ -809,7 +812,7 @@ export class Battle {
 
   runSwitchInAbility(mon) {
     const ab = mon.volatile.abilitySuppressed ? null : mon.ability;
-    if (ab === "forecast" || ab === "cloud-nine" || ab === "air-lock") this.updateForecasts();
+    if (ab === "forecast" || ab === "flower-gift" || ab === "cloud-nine" || ab === "air-lock") this.updateForecasts();
     if (WEATHER_ABILITIES[ab]) {
       this.setWeather(WEATHER_ABILITIES[ab], { fromAbility: true, mon });
     } else if (ab === "intimidate") {
@@ -1925,7 +1928,7 @@ export class Battle {
     const type = this.moveType(user, move);
 
     // Moves with conditions before hitting
-    if (key === "fake-out" && user.volatile.activeTurns > 0) { this.msg("But it failed!"); return; }
+    if (key === "fake-out" && user.volatile.firstTurn === false) { this.msg("But it failed!"); return; }
     if (key === "focus-punch" && user.volatile.hurtThisTurn) {
       this.msg(`${this.name(user, true)} lost its focus and couldn't move!`);
       return;
@@ -2610,6 +2613,7 @@ export class Battle {
       if (!m.fainted) this.checkHpBerries(m);
 
       v.activeTurns = (v.activeTurns ?? 0) + 1;
+      if (v.enteredTurn !== this.state.turn) v.firstTurn = false; // (one that came in this turn still has its first turn ahead)
       v.protectCount = v.protectedThisTurn ? v.protectCount : 0;
       v.protectedThisTurn = false;
       delete v.charge;

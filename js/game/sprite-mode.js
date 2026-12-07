@@ -24,13 +24,14 @@ export function applySpriteMode(data, mode = DEFAULT_SPRITE_MODE) {
     const ext = mode === "gen5-ani" ? "gif" : "png";
     for (const [key, folder] of Object.entries(KINDS)) p.sprites[key] = `images/sprites/${dir}/${folder}/${p.id}.${ext}`;
   }
-  // Castform's Sunny / Rainy / Snowy forms (swapped in by the Forecast ability)
-  const castform = data.pokemon.find((p) => p.key === "castform");
-  if (castform) {
-    const dir = mode === "gen5-ani" ? "gen5-ani" : mode === "gen4" ? "gen4" : "gen5";
+  // Castform's Sunny / Rainy / Snowy forms (swapped in by the Forecast ability) and Cherrim's Sunshine Form (Flower Gift)
+  for (const [key, forms] of Object.entries({ castform: ["sunny", "rainy", "snowy"], cherrim: ["sunshine"] })) {
+    const species = data.pokemon.find((p) => p.key === key);
+    if (!species) continue;
+    const dir = mode === "gen5-ani" ? "gen5-ani" : mode === "gen4" && key !== "cherrim" ? "gen4" : "gen5"; // (no Gen 4 art of Cherrim's Sunshine Form: Gen 5 art)
     const ext = mode === "gen5-ani" ? "gif" : "png";
-    castform.forms = Object.fromEntries(["sunny", "rainy", "snowy"].map((form) => [form,
-      Object.fromEntries(Object.entries(KINDS).map(([key, folder]) => [key, `images/sprites/${dir}/${folder}/${castform.id}-${form}.${ext}`]))]));
+    species.forms = Object.fromEntries(forms.map((form) => [form,
+      Object.fromEntries(Object.entries(KINDS).map(([k, folder]) => [k, `images/sprites/${dir}/${folder}/${species.id}-${form}.${ext}`]))]));
   }
   data.spriteMode = mode;
 }

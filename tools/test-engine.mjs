@@ -1038,6 +1038,44 @@ test("AI attacks instead of spamming a stat drop (Fake Tears), and stops after t
   assert(weak.getRequest(1).slots[0].moves[pick.move].id !== "fake-tears", "no third Fake Tears");
 });
 
+test("Fake Out works on the first turn after a switch-in, once", () => {
+  const g = battle([mon("magikarp", ["splash"]), mon("magikarp", ["splash"]), mon("persian", ["fake-out", "splash"])], [mon("snorlax", ["splash"]), mon("magikarp", ["splash"])]);
+  const idle = move(1, 0, { side: 0, slot: 1 });
+  g.submitTurn([[{ slot: 0, type: "switch", teamIndex: 2 }, move(1, 0, { side: 0, slot: 1 })], [move(0, 0, { side: 0, slot: 0 }), idle]]);
+  const hp = at(g, 1, 0).hp;
+  g.submitTurn([[move(0, 0, { side: 1, slot: 0 }), move(1, 0, { side: 0, slot: 1 })], [move(0, 0, { side: 0, slot: 0 }), idle]]);
+  assert(at(g, 1, 0).hp < hp, "Fake Out hit the turn after the switch-in");
+  const hp2 = at(g, 1, 0).hp;
+  const ev = g.submitTurn([[move(0, 0, { side: 1, slot: 0 }), move(1, 0, { side: 0, slot: 1 })], [move(0, 0, { side: 0, slot: 0 }), idle]]);
+  eq(at(g, 1, 0).hp, hp2, "…and not a second time"); assert(text(ev).includes("But it failed!"), "it fails");
+  const lead = battle([mon("persian", ["fake-out", "splash"]), mon("magikarp", ["splash"])], [mon("snorlax", ["splash"]), mon("magikarp", ["splash"])]);
+  const hl = at(lead, 1, 0).hp;
+  lead.submitTurn([[move(0, 0, { side: 1, slot: 0 }), move(1, 0, { side: 0, slot: 1 })], [move(0, 0, { side: 0, slot: 0 }), move(1, 0, { side: 0, slot: 1 })]]);
+  assert(at(lead, 1, 0).hp < hl, "a lead can Fake Out on turn 1");
+});
+
+test("Cherrim takes its Sunshine Form in sun (Flower Gift) and loses it when the sun ends", () => {
+  const b = duel("cherrim", ["sunny-day", "splash"], "snorlax", ["splash", "splash"], { userExtra: { ability: "flower-gift" } });
+  const ev = round(b, p1(0));
+  eq(at(b, 0, 0).volatile.form, "sunshine", "Sunshine Form"); assert(JSON.stringify(ev).includes('"form":"sunshine"'), "a form event for the screen");
+  eq(at(b, 0, 0).types.join(), data.pokemonByKey.cherrim.types.join(), "the type stays");
+  b.state.field.weather = null; b.updateForecasts();
+  eq(at(b, 0, 0).volatile.form ?? null, null, "back to normal");
+});
+
+test("AI: no Baton Pass with nothing to pass or nobody to pass to; no setup move at +6; no status move while holding a Choice item", () => {
+  const id = (b, c) => b.getRequest(1).slots[0].moves[c.move].id;
+  const alone = fight([mon("snorlax", ["splash"]), mon("magikarp", ["splash"])], [mon("drifblim", ["baton-pass", "ominous-wind"])]);
+  assert(id(alone, chooseTurn(alone, 1)[0]) !== "baton-pass", "nobody in the back");
+  const none = fight([mon("snorlax", ["splash"]), mon("magikarp", ["splash"])], [mon("drifblim", ["baton-pass", "ominous-wind"]), mon("magikarp", ["splash"]), mon("pikachu", ["ember"])]);
+  assert(id(none, chooseTurn(none, 1)[0]) !== "baton-pass", "no boosts to pass");
+  const maxed = fight([mon("snorlax", ["splash"]), mon("magikarp", ["splash"])], [mon("slowbro", ["amnesia", "confusion"]), mon("magikarp", ["splash"])]);
+  at(maxed, 1, 0).boosts.spd = 6;
+  assert(id(maxed, chooseTurn(maxed, 1)[0]) !== "amnesia", "Amnesia at +6 does nothing");
+  const choice = fight([mon("snorlax", ["splash"]), mon("magikarp", ["splash"])], [mon("jolteon", ["agility", "thunderbolt"], { item: "choice-scarf" }), mon("magikarp", ["splash"])]);
+  assert(id(choice, chooseTurn(choice, 1)[0]) !== "agility", "a Choice holder doesn't open with Agility");
+});
+
 test("Close Combat lowers the user's Defense and Sp. Def even when it knocks the target out", () => {
   const b = battle([mon("machamp", ["close-combat"], { level: 100 }), mon("magikarp", ["splash"])], [mon("magikarp", ["splash"], { level: 5 }), mon("magikarp", ["splash"])]);
   b.submitTurn([[move(0, 0, { side: 1, slot: 0 }), move(1, 0, { side: 1, slot: 1 })], [move(0, 0, { side: 0, slot: 0 }), move(1, 0, { side: 0, slot: 1 })]]);

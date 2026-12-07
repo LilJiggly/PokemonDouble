@@ -441,7 +441,9 @@ export class BattleScreen {
         const set = e.form ? species.forms?.[e.form] ?? species.sprites : species.sprites;
         const img = this.sprite(e.side, e.slot);
         if (!img) return this.say(e.text);
-        img.src = e.side === PLAYER ? (e.shiny ? set.backShiny : set.back) : (e.shiny ? set.frontShiny : set.front);
+        const pick = (sp) => (e.side === PLAYER ? (e.shiny ? sp.backShiny : sp.back) : (e.shiny ? sp.frontShiny : sp.front));
+        img.onerror = () => { img.onerror = null; img.src = pick(species.sprites); }; // (a form whose sprite is not downloaded yet keeps the normal one)
+        img.src = pick(set);
         alignSprite(img, { hover: hovers(species) });
         this.animateSprite(e.side, e.slot, "enter", 450);
         return this.say(e.text);

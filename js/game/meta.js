@@ -251,6 +251,7 @@ export function recordRun(meta, run, ctx = null) {
 
 // TP for a finished run: per opponent beaten, plus the Hall of Fame bonus, plus the skill tree's pay increase
 export const MIXED_WIN_BONUS = 50;
+export const HARD_TP_BONUS = 0.25;
 export const GAUNTLET_WIN_BONUS = 40;
 const GAUNTLET_BATTLES = 30;
 export function trainerPointsFor(run, rules) {
@@ -265,6 +266,7 @@ export function trainerPointsFor(run, rules) {
     else tp += rules.tp.hallOfFame;
   }
   if (gauntlet && beaten >= GAUNTLET_BATTLES) tp += GAUNTLET_WIN_BONUS; // the Gauntlet pays like battles 9 to 14 each chapter, and a bonus for finishing it
+  if (run.settings?.modes?.hard) tp = Math.round(tp * (1 + HARD_TP_BONUS)); // Hard mode pays a quarter more
   if (run.settings?.path === "mixed") tp = tp * 2 + (beaten >= 14 ? MIXED_WIN_BONUS : 0); // the final path pays double, and a lot more for finishing it
   const pct = run.perks?.tpPct ?? 0;
   return pct ? Math.round(tp * (1 + pct / 100)) : tp;

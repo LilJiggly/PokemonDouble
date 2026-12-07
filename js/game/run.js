@@ -1172,6 +1172,20 @@ export function startBattle(run, ctx) {
   return { ok: true, battle, events: battle.takeEvents() };
 }
 
+// A Pokémon's stats as the battle will use them: its level (with the Training / Nate bump), then the gym badges, the Skill Tree and the trainer perks.
+// The details window shows these next to the plain ones. It builds a small battle with the same arguments as startBattle, and reads the numbers back.
+export function battleStats(run, ctx, mon) {
+  const b = Battle.create(ctx.data, {
+    seed: 1,
+    sides: [
+      { name: "You", isPlayer: true, team: [{ ...mon, level: mon.level + levelBump(run) }], bag: {}, badge: withTrainerEffects(battleBonus(run, ctx.rules), run), bonus: run.perks?.tree },
+      { name: "Test", team: [{ species: "magikarp", level: 5, moves: ["splash"] }] },
+    ],
+  });
+  const m = b.state.sides[0].team[0];
+  return { ...m.stats, hp: m.maxHp, level: m.level };
+}
+
 // Trainer perks that work in battle: Silver (+1 level in the first gym), Nate (+1 level at every gym)
 function levelBump(run) {
   const fx = run.charFx ?? {};

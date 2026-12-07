@@ -8,4 +8,4 @@
 //   major (0.x → 1.0.0): first complete release
 // =====================================================
 
-export const VERSION = "0.61.1";
+export const VERSION = "0.62.0";

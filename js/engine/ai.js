@@ -8,6 +8,7 @@
 // =====================================================
 
 import { nextRandom } from "./rng.js";
+import { CHOICE_ITEMS } from "./items.js";
 
 const WEATHER_OF = { "rain-dance": "rain", "sunny-day": "sun", sandstorm: "sand", hail: "hail" };
 const STATUS_OF_AILMENT = { burn: "brn", paralysis: "par", sleep: "slp", freeze: "frz", poison: "psn" };
@@ -148,6 +149,8 @@ function scoreOptions(battle, mon, slotReq, earlier, focusTarget) {
         if (t && focusTarget && focusTarget.side === t.side && focusTarget.slot === battle.slotOf(t)) score *= 1.15;
       } else {
         score = statusScore(battle, mon, move, t, ally, allyChoice);
+        // A Choice item locks the holder into the first move it uses: never open with a status or setup move
+        if ((battle.item(mon) in CHOICE_ITEMS) && !mon.volatile.choiceLock) score = Math.min(score, -80);
         // Sleep clause: never put a second foe to sleep, or both in the same turn
         if (isSleepMove(move) && sleepClause(battle, mon, ally, earlier)) score = -100;
       }
@@ -238,7 +241,7 @@ function damageScore(battle, user, move, chosen) {
   score *= acc;
   if (!hitsFoe && !["future-sight", "doom-desire"].includes(move.key)) score = Math.min(score, -40); // immune foes (Flying vs Ground…): don't keep trying it
   if (move.key === "self-destruct" || move.key === "explosion") score -= 60 * (user.hp / user.maxHp);
-  if (move.key === "fake-out") score = user.volatile.activeTurns > 0 ? -100 : score + 40;
+  if (move.key === "fake-out") score = user.volatile.firstTurn === false ? -100 : score + 40;
   if (move.key === "last-resort" && !battle.lastResortReady(user)) score = -100; // it would just fail
   // Moves that fail unless something is true: don't spam them
   if (move.key === "dream-eater" && !(chosen && chosen.status === "slp")) score = -100;
@@ -300,6 +303,12 @@ function statusScore(battle, mon, move, target, ally, allyChoice) {
       const theirs = foes.reduce((a, m) => a + battle.speed(m), 0);
       return mine < theirs ? 85 : -40;
     }
+    case "baton-pass": { // only worth it with something to hand over, and someone to hand it to
+      if (!battle.bench(mon.side).length) return -100;
+      const v = mon.volatile;
+      const worth = Object.values(mon.boosts).reduce((a, n) => a + Math.max(0, n), 0) > 0 || v.substitute || v.aquaRing || v.ingrain || v.focusEnergy || v.magnetRise;
+      return worth ? 45 : -60;
+    }
     case "reflect": return battle.state.sides[mon.side].conditions.reflect ? -50 : 45;
     case "light-screen": return battle.state.sides[mon.side].conditions.lightScreen ? -50 : 45;
     case "tailwind": return battle.state.sides[mon.side].conditions.tailwind ? -50 : 50;
@@ -355,13 +364,16 @@ function statusScore(battle, mon, move, target, ally, allyChoice) {
   if (meta.category === "heal") return hpPct < 0.5 ? 60 : hpPct < 0.75 ? 20 : -30;
 
   if (["user", "user-and-allies"].includes(move.target) && move.statChanges.length) {
-    let s = 0;
+    let s = 0, room = false;
     for (const { stat, change } of move.statChanges) {
       const stage = mon.boosts[stat] ?? 0;
+      if (change > 0 && stage < 6) room = true;
       if (stat === "atk" && change > 0 && !mon.moves.some((m) => battle.move(m.id).category === "physical")) continue; // nothing to power up
       if (stat === "spa" && change > 0 && !mon.moves.some((m) => battle.move(m.id).category === "special")) continue;
       if (change > 0 && stage < 4) s += (stat === "spe" && foes.some((f) => battle.speed(f) > battle.speed(mon)) ? 30 : 18) * Math.min(change, 2);
     }
+    if (move.statChanges.some((c) => c.change > 0) && !room) return -100; // everything it raises is at +6 already: it would do nothing
+    if (s === 0) return -30; // nothing worth raising (or nearly maxed): don't spend the turn
     return hpPct > 0.6 ? s : s * 0.3;
   }
 

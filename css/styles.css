@@ -8205,3 +8205,41 @@ img[src*="/sprites/"] { object-fit: contain;
   .modal-backdrop.species-modal .modal { width: 100%;
   }
 }
+
+/* The part of a stat that your badges, Skill Tree and trainer add in battle */
+.stat-bonus { display: block;
+  height: 8px;
+  min-width: 4px;
+  border-radius: 4px;
+  background: #ffb454;
+}
+
+.bar-legend i.bonus { background: #ffb454;
+}
+
+.stats-table td.battle { color: var(--text);
+  font-weight: 800;
+}
+
+.stats-table td.battle.up { color: #ffb454;
+}
+
+@media (max-width: 560px) {
+  .stats-table.has-boost th:nth-child(1), .stats-table.has-boost td:nth-child(1) { width: 24%;
+  }
+
+  .stats-table.has-boost th:nth-child(2), .stats-table.has-boost td:nth-child(2) { width: 11%;
+  }
+
+  .stats-table.has-boost th:nth-child(3), .stats-table.has-boost td:nth-child(3) { width: 21%;
+  }
+
+  .stats-table.has-boost th:nth-child(4), .stats-table.has-boost td:nth-child(4) { width: 11%;
+  }
+
+  .stats-table.has-boost th:nth-child(5), .stats-table.has-boost td:nth-child(5) { width: 15%;
+  }
+
+  .stats-table.has-boost th:nth-child(6), .stats-table.has-boost td:nth-child(6) { width: 18%;
+  }
+}
